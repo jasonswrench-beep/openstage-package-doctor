@@ -1,7 +1,7 @@
 // The test player's service worker. It answers the requests a course's pages make under /play/: their files, and for
-// xAPI and cmi5 the stand-in LRS. It holds nothing itself. Each request is handed to the Package Doctor window over a
+// xAPI and cmi5 the stand-in LRS. It holds nothing itself. Each request is handed to the test player's window over a
 // BroadcastChannel, and the window answers from the zip it has open (core/src/play/session.ts). That keeps the course
-// on the window's own site, as SCORM needs: the course finds the LMS's API object in the window above it.
+// on that window's own site, as SCORM needs: the course finds the LMS's API object in the window above it.
 // Its scope is /play/, so it never touches the window's own files. Requests a course makes outside the package (another
 // website, or the top of this one) go ahead as usual and the window is told, so the log can say so.
 // Built to web/player-sw.js by build.mjs.

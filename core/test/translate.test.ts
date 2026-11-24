@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { open, scorm12, tincan } from "./helpers.ts";
+import { makeZip, open, scorm12, tincan } from "./helpers.ts";
 import { extractPackage, type Extraction } from "../src/translate/extract.ts";
 import { matchTranslations, pseudoItems, readXliff, writeXliff } from "../src/translate/xliff.ts";
 import { itemsFromMarked, markedText, readDocxTable, writeDocxTable } from "../src/translate/docx.ts";
@@ -206,4 +206,15 @@ test("the Word table: markers stand for the tags, and a filled-in table comes ba
   const lost = matchTranslations(units, new Map([[para.id, { source: para.items, target: itemsFromMarked("Lisez chaque partie, puis [[3]]continuez[[/3]].", para.items) }]]));
   assert.match(lost.kept[0]!.why, /the tags were changed/);
   assert.throws(() => readDocxTable(strToU8("not a zip")), /not a Word document/);
+  assert.throws(() => readDocxTable(makeZip([{ name: "other.xml", data: "x" }])), /it has no word\/document\.xml/);
+});
+
+test("a Word table made to exhaust memory is refused from its own table of contents, in words", () => {
+  const claims = (claimedSize: number, data = "<w/>".repeat(60)) => makeZip([{ name: "word/document.xml", data, method: 8, claimedSize }]);
+  assert.throws(() => readDocxTable(claims(0xfffffff0)), /The Word document was not opened\. word\/document\.xml is .* says it unpacks to 4\.0 GB, which is more than it can hold/);
+  // Over this file's own limit, though a package's video could be as large: stored, so nothing else about it is odd.
+  const stored = makeZip([{ name: "word/document.xml", data: "x", claimedSize: 201 * 1024 * 1024 }]);
+  assert.throws(() => readDocxTable(stored), /more than the 200\.0 MB Package Doctor unpacks/);
+  // A damaged one keeps its own words.
+  assert.throws(() => readDocxTable(makeZip([{ name: "word/document.xml", data: "<w/>", wrongCrc: true }])), /not a Word document/);
 });

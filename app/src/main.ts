@@ -7,13 +7,13 @@ import { counts, formatBytes, openPackageSession, verdict } from "../../core/src
 import { noTrackingWords, reportText } from "../../core/src/report.ts";
 import { SEVERITY_ORDER, SEVERITY_WORDS, type Severity } from "../../core/src/findings.ts";
 import type { OpenedPackage, OutlineNode } from "../../core/src/model.ts";
-import { PlaySession, playables, STANDARD_WORDS } from "../../core/src/play/session.ts";
+import { playables, STANDARD_WORDS } from "../../core/src/play/session.ts";
 import type { ZipArchive } from "../../core/src/zip.ts";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, badge, copyText, findingItem, h, type Child } from "./dom.ts";
 import { icon } from "./icons.ts";
-import { openPlayer } from "./player.ts";
+import { openPlayerWindow } from "./player-link.ts";
 import { openChanges, PackageChanges } from "./changes.ts";
 import { openWrap } from "./wrap-view.ts";
 import { a11yText, a11yView, canCheck, checkAccessibility, filesToCheck, type PackageCheck } from "./a11y.ts";
@@ -38,9 +38,9 @@ openButton.append(icon("open"), "Open package...");
 copyButton.append(icon("copy"), "Copy report");
 
 let current: OpenedPackage | undefined;
-/** The open zip, for the test player, and the player's sitting once it has been opened. */
+/** The open zip, and its bytes as they were opened, for the test player's window. */
 let archive: ZipArchive | undefined;
-let playSession: PlaySession | undefined;
+let packageBytes: Uint8Array | undefined;
 /** Each package's accessibility check, once it has run (it runs once per package opened). */
 const a11yChecks = new WeakMap<OpenedPackage, PackageCheck>();
 
@@ -112,7 +112,7 @@ async function openBytesAsked(bytes: Uint8Array, name: string): Promise<void> {
 function welcome(): void {
   current = undefined;
   archive = undefined;
-  playSession = undefined;
+  packageBytes = undefined;
   changes = undefined;
   shellDoc.textContent = "";
   homeButton.hidden = true;
@@ -146,7 +146,7 @@ function welcome(): void {
 function openBytes(bytes: Uint8Array, name: string): void {
   const opened = openPackageSession(bytes, name);
   archive = opened.archive;
-  playSession = undefined;
+  packageBytes = bytes;
   changes = undefined;
   show(opened.report);
 }
@@ -236,19 +236,24 @@ function show(r: OpenedPackage, focusSection?: string): void {
   if (play.standard && archive) {
     const button = h("button", { type: "button", class: "button button--primary" }, icon("play"), "Play it in the test player");
     const choose = play.playable.length > 1 ? h("select", { id: "play-part" }, ...play.playable.map((p) => h("option", { value: String(p.index) }, `${p.index + 1}. ${p.title}${p.tracked ? "" : " (asset)"}`))) : null;
-    button.addEventListener("click", () => {
-      playSession ??= new PlaySession(r, archive!, location.origin);
-      void openPlayer(playSession, { main, say, archive, back: () => show(r, "play") }, choose ? Number(choose.value) : 0);
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      say("Opening the test player in its own window...");
+      try {
+        await openPlayerWindow(packageBytes!, r.fileName, choose ? Number(choose.value) : 0);
+        say("The test player is open in its own window.");
+      } catch (e) {
+        say(`The test player could not open: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        button.disabled = false;
+      }
     });
-    const earlier = playSession?.findings() ?? [];
-    const runs = playSession?.log.filter((e) => e.kind === "launch").length ?? 0;
     section(
       "play",
       "Try it",
-      h("p", {}, `Plays the course here as a ${STANDARD_WORDS[play.standard]} LMS would, and logs everything it tells the LMS: what an LMS would record, and what it would refuse. Nothing is uploaded.`),
+      h("p", {}, `Plays the course here as a ${STANDARD_WORDS[play.standard]} LMS would, and logs everything it tells the LMS: what an LMS would record, and what it would refuse. Nothing is uploaded. It opens in a window of its own, because a course runs its own code: there it cannot reach this report or the rest of Package Doctor.`),
       play.playable.length === 0 ? h("p", {}, "There is nothing to play: no start page is in the package.") : h("div", { class: "play-start" }, choose ? h("label", { class: "field" }, "Part ", choose) : null, button),
       play.skipped.length ? h("ul", { class: "plain" }, ...play.skipped.map((s) => h("li", {}, h("strong", {}, s.title), ` cannot be played here. ${s.why}`))) : null,
-      runs ? h("p", { class: "muted" }, `So far the test player has launched it ${runs === 1 ? "once" : `${runs} times`} and found ${earlier.length === 0 ? "nothing" : earlier.length === 1 ? "one thing" : `${earlier.length} things`} to look at. They are listed beside the course in the player.`) : null,
     );
   }
 

@@ -8,6 +8,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { OpenedPackage } from "../../core/src/model.ts";
 import type { ZipArchive } from "../../core/src/zip.ts";
 import { h } from "./dom.ts";
+import { packFrame } from "./message.ts";
 
 // ---- the A11Y-1 report, as the engine writes it (the members the window uses)
 
@@ -82,17 +83,7 @@ export function canCheck(): boolean {
 
 /** The message the Rust side reads (a11y.rs, unpack_message): a 4-byte length, a JSON head, then the files' bytes. */
 export function packMessage(name: string, root: string, files: [string, Uint8Array][]): Uint8Array {
-  const head = new TextEncoder().encode(JSON.stringify({ name, root, files: files.map(([p, b]) => [p, b.length]) }));
-  const total = 4 + head.length + files.reduce((n, [, b]) => n + b.length, 0);
-  const out = new Uint8Array(total);
-  new DataView(out.buffer).setUint32(0, head.length, true);
-  out.set(head, 4);
-  let at = 4 + head.length;
-  for (const [, b] of files) {
-    out.set(b, at);
-    at += b.length;
-  }
-  return out;
+  return packFrame({ name, root, files: files.map(([p, b]) => [p, b.length]) }, files.map(([, b]) => b));
 }
 
 /** The package's files the check reads: under its root, of the kinds the engine reads, PDFs as empty placeholders. */
@@ -292,8 +283,8 @@ export function snapshotPages(frame: HTMLIFrameElement, base: string): [string, 
   return out;
 }
 
-/** Checks the pages as they are now, with the package's style sheets. */
-export async function checkSnapshot(name: string, pages: [string, Uint8Array][], archive: ZipArchive): Promise<PackageCheck> {
+/** Checks the pages as they are now, with the package's style sheets. `run` sends the message to be checked. */
+export async function checkSnapshot(name: string, pages: [string, Uint8Array][], archive: ZipArchive, run: (message: Uint8Array) => Promise<PackageCheck>): Promise<PackageCheck> {
   const sheets: [string, Uint8Array][] = [];
   for (const e of archive.entries) {
     if (e.isDirectory || e.encrypted || !/\.css$/i.test(e.path)) continue;
@@ -303,5 +294,5 @@ export async function checkSnapshot(name: string, pages: [string, Uint8Array][],
       // left out; the page is still checked
     }
   }
-  return invoke<PackageCheck>("check_accessibility", packMessage(name, "", [...pages, ...sheets]));
+  return run(packMessage(name, "", [...pages, ...sheets]));
 }

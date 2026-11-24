@@ -31,12 +31,36 @@ export interface ZipEntry {
 }
 
 export class ZipError extends Error {
-  readonly code: "not-a-zip" | "damaged" | "multi-disk";
+  readonly code: "not-a-zip" | "damaged" | "multi-disk" | "too-large";
   constructor(code: ZipError["code"], message: string) {
     super(message);
     this.code = code;
     this.name = "ZipError";
   }
+}
+
+/** The most one file may unpack to here. A course's longest videos are well under it. */
+export const MAX_ENTRY = 2 * 1024 * 1024 * 1024;
+/** Deflate cannot pack anything tighter than this many times; a file that claims more cannot be what it says. */
+const MOST_DEFLATE = 1032;
+/** Above this size, a file that unpacks to more than UNLIKELY times its packed size is taken for a zip made to exhaust memory. */
+const LARGE = 256 * 1024 * 1024;
+const UNLIKELY = 200;
+
+function inWords(bytes: number): string {
+  return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFixed(1)} MB` : bytes >= 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${bytes} bytes`;
+}
+
+/**
+ * Why a file's declared size is not believed, in words, or undefined when it is. The size comes from the zip's own table,
+ * which anyone can write anything in, and it is what unpacking would set aside in memory, so it is judged before that.
+ */
+export function oversized(entry: Pick<ZipEntry, "path" | "size" | "packedSize" | "method">, limit = MAX_ENTRY): string | undefined {
+  const claim = `${entry.path} is ${inWords(entry.packedSize)} in the zip and says it unpacks to ${inWords(entry.size)}`;
+  if (entry.method === 8 && entry.size > entry.packedSize * MOST_DEFLATE) return `${claim}, which is more than it can hold.`;
+  if (entry.size > limit) return `${claim}, more than the ${inWords(limit)} Package Doctor unpacks.`;
+  if (entry.method === 8 && entry.size > LARGE && entry.size > entry.packedSize * UNLIKELY) return `${claim}, far more than an ordinary file would.`;
+  return undefined;
 }
 
 const SIG_EOCD = 0x06054b50;
@@ -220,9 +244,12 @@ export class ZipArchive {
     return this.bytes.subarray(start, end);
   }
 
-  /** Unpacks one entry. Throws a ZipError if it is encrypted, uses a method other than stored or deflate, or is damaged. */
-  read(entry: ZipEntry): Uint8Array {
+  /** Unpacks one entry. Throws a ZipError if it is encrypted, uses a method other than stored or deflate, claims a size
+   *  that is not believed (`limit` is the most it may be), or is damaged. */
+  read(entry: ZipEntry, limit = MAX_ENTRY): Uint8Array {
     if (entry.encrypted) throw new ZipError("damaged", `${entry.path} is password-protected.`);
+    const tooLarge = oversized(entry, limit);
+    if (tooLarge) throw new ZipError("too-large", tooLarge);
     const packed = this.packed(entry);
     let out: Uint8Array;
     if (entry.method === 0) out = packed;

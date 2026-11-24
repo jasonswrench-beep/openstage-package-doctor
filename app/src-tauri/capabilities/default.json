@@ -1,7 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the Package Doctor window may do: the core defaults, naming itself after the package open, and closing once the person has said that changes waiting may be forgotten. Files reach it through the file picker or by dropping them on the window, never by the page reading the disk.",
+  "description": "What the main window may do, and nothing more: its two commands, naming itself after the package open, and asking before it closes. Files reach it through the file picker or by dropping them on the window, never by the page reading the disk. The test player's windows (player-...), where a course's own code runs, are in no capability, on purpose: they may call nothing.",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-set-title", "core:window:allow-destroy"]
+  "permissions": [
+    "allow-check-accessibility",
+    "allow-open-player",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-set-title",
+    "core:window:allow-destroy"
+  ]
 }

@@ -16,6 +16,8 @@ export interface TestEntry {
   /** The name's bytes, when they must not be UTF-8. */
   nameBytes?: Uint8Array;
   wrongCrc?: boolean;
+  /** The unpacked size the zip claims, when it must not be the real one. */
+  claimedSize?: number;
 }
 
 const enc = new TextEncoder();
@@ -40,7 +42,7 @@ export function makeZip(entries: TestEntry[]): Uint8Array {
     lv.setUint16(8, method, true);
     lv.setUint32(14, crc, true);
     lv.setUint32(18, packed.length, true);
-    lv.setUint32(22, data.length, true);
+    lv.setUint32(22, e.claimedSize ?? data.length, true);
     lv.setUint16(26, name.length, true);
     local.set(name, 30);
     local.set(packed, 30 + name.length);
@@ -55,7 +57,7 @@ export function makeZip(entries: TestEntry[]): Uint8Array {
     cv.setUint16(10, method, true);
     cv.setUint32(16, crc, true);
     cv.setUint32(20, packed.length, true);
-    cv.setUint32(24, data.length, true);
+    cv.setUint32(24, e.claimedSize ?? data.length, true);
     cv.setUint16(28, name.length, true);
     cv.setUint32(42, offset, true);
     central.set(name, 46);

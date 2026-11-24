@@ -17,7 +17,7 @@ set "EXE=%~dp0app\src-tauri\target\release\openstage-package-doctor.exe"
 
 REM A program built before its files last changed is out of date, so it is built again.
 if exist "%EXE%" (
-  powershell -NoProfile -Command "$e=(Get-Item -LiteralPath $env:EXE).LastWriteTime; $n=(Get-ChildItem core\src,app\src,app\web\index.html,app\src-tauri\src,app\src-tauri\tauri.conf.json -Recurse -File | Measure-Object -Property LastWriteTime -Maximum).Maximum; if ($n -gt $e) { exit 1 }"
+  powershell -NoProfile -Command "$e=(Get-Item -LiteralPath $env:EXE).LastWriteTime; $n=(Get-ChildItem core\src,app\src,app\web\index.html,app\web\player.html,app\src-tauri\src,app\src-tauri\build.rs,app\src-tauri\capabilities,app\src-tauri\tauri.conf.json -Recurse -File | Measure-Object -Property LastWriteTime -Maximum).Maximum; if ($n -gt $e) { exit 1 }"
   if not errorlevel 1 goto :run
   echo Package Doctor has changed since it was last built, so it is being built again. This takes a minute or two.
   echo.
@@ -40,9 +40,8 @@ if not exist "%~dp0app\node_modules" (
   call npm ci
   popd
 )
-pushd app
-call npx tauri build --no-bundle
-popd
+REM Built by the release's own script, so no folder name of this computer is written into the program.
+call node tools\build-installer.mjs --program
 if not exist "%EXE%" (
   echo.
   echo The build failed. Scroll up to see why.

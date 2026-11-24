@@ -107,13 +107,15 @@ pub fn unpack_message(body: &[u8]) -> Result<(String, String, BTreeMap<String, V
         return Err("The message is empty.".into());
     }
     let n = u32::from_le_bytes([body[0], body[1], body[2], body[3]]) as usize;
-    let head: Head = serde_json::from_slice(body.get(4..4 + n).ok_or("The message is cut short.")?).map_err(|e| e.to_string())?;
-    let mut at = 4 + n;
+    // Added with a check, because these lengths may come from a page a course can write to (player.rs).
+    let short = "The message is cut short.";
+    let mut at = n.checked_add(4).ok_or(short)?;
+    let head: Head = serde_json::from_slice(body.get(4..at).ok_or(short)?).map_err(|e| e.to_string())?;
     let mut files = BTreeMap::new();
     for (path, len) in head.files {
-        let bytes = body.get(at..at + len).ok_or("The message is cut short.")?;
-        files.insert(path, bytes.to_vec());
-        at += len;
+        let end = at.checked_add(len).ok_or(short)?;
+        files.insert(path, body.get(at..end).ok_or(short)?.to_vec());
+        at = end;
     }
     Ok((head.name, head.root, files))
 }
@@ -164,5 +166,9 @@ mod tests {
         let mut m = message("x", "", &[("a.html", "<p>")]);
         m.truncate(m.len() - 1);
         assert_eq!(unpack_message(&m).unwrap_err(), "The message is cut short.");
+        let head = format!(r#"{{"name":"x","root":"","files":[["a.html",{}]]}}"#, usize::MAX);
+        let mut huge = (head.len() as u32).to_le_bytes().to_vec();
+        huge.extend(head.as_bytes());
+        assert_eq!(unpack_message(&huge).unwrap_err(), "The message is cut short.");
     }
 }

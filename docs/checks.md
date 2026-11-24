@@ -28,6 +28,7 @@ completion, a pass or fail, or a score, and a warning otherwise.
 | `zip-encrypted` | Problem | Files in the zip are password-protected | Zip the package again without a password. An LMS cannot unpack protected files. |
 | `zip-method` | Problem | Files are packed with a method most LMSs cannot unpack | Zip the package again with the standard (Deflate) method. Windows' own Send to > Compressed folder does this. |
 | `zip-damaged` | Problem | A file inside the zip is damaged | Download or export the package again; this copy is not whole. |
+| `zip-oversized` | Problem | A file in the zip claims a size that is not believable | Export or download the package again. An LMS may refuse it, or stop while unpacking it. If the file really is that large (a long video, say), make it smaller, or put it on a video service and link to it. |
 | `zip-backslash` | Problem | File names in the zip use backslashes | Zip the package again with a different tool. Some LMSs unpack a name such as images\logo.png as one file with a backslash in its name, so the course cannot find it. |
 | `zip-unsafe-path` | Problem | A file name points outside the package | Zip the package again from inside its folder. Names that start with / or contain ../ are refused by most LMSs for safety. |
 | `zip-duplicate` | Warning | The same file is in the zip twice | Zip the package again. Which copy an LMS keeps is not predictable. |

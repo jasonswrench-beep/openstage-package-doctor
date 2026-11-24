@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { folderFlags, namingUserFolder, notTagged, versions, webviewMode } from "./build-installer.mjs";
+import { folderFlags, namingFolders, notTagged, privateFolders, versions, webviewMode } from "./build-installer.mjs";
 
 test("the version is the same in tauri.conf.json, Cargo.toml and both package.json files", () => {
   const found = Object.values(versions());
@@ -42,18 +42,25 @@ test("Rust is told to leave out the user folder, Rust's folders and this reposit
   ]);
 });
 
-test("a program that names the user folder is found, as text or UTF-16, with either slash", () => {
+test("the folders no program may name: the user's, the repository, and the folder it is in unless that is a drive", () => {
+  assert.deepEqual(privateFolders("C:\\Users\\someone", "C:\\Dev\\Package Doctor"), ["C:\\Users\\someone", "C:\\Dev\\Package Doctor", "C:\\Dev"]);
+  assert.deepEqual(privateFolders("C:\\Users\\someone", "D:\\Doctor"), ["C:\\Users\\someone", "D:\\Doctor"]);
+});
+
+test("a program that names such a folder is found, as text or UTF-16, with either slash", () => {
   const work = mkdtempSync(join(tmpdir(), "pd-build-test-"));
   try {
     const plain = join(work, "a.exe");
     const wide = join(work, "b.dll");
     const slash = join(work, "c.exe");
+    const odd = join(work, "odd.exe");
     const clean = join(work, "d.exe");
     writeFileSync(plain, "panic at C:\\Users\\Someone\\.cargo\\x.rs");
     writeFileSync(wide, Buffer.from("C:\\USERS\\SOMEONE\\file", "utf16le"));
     writeFileSync(slash, "c:/users/someone/src");
+    writeFileSync(odd, Buffer.concat([Buffer.from([0]), Buffer.from("C:\\Dev\\x.rs", "utf16le")]));
     writeFileSync(clean, "/cargo/registry/x.rs");
-    assert.deepEqual(namingUserFolder([plain, wide, slash, clean], "C:\\Users\\someone"), [plain, wide, slash]);
+    assert.deepEqual(namingFolders([plain, wide, slash, odd, clean], ["C:\\Users\\someone", "C:\\Dev"]), [plain, wide, slash, odd]);
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

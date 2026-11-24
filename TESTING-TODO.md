@@ -89,7 +89,23 @@ Change the package, in the built program and in the browser preview:
   window's Save As box. A fragmented MP4 recorded by the browser came out right too.
 - Replacing a file: a name not in the package is caught, a file of another kind is warned about, Undo works.
 
-The test player, in the built program and in the browser preview:
+The test player's own window, in the built program (November 24, 2026), driven over the web view's debugging connection:
+
+- A wrapped PDF in each of the four standards: opened, played, finished with its button, checked for accessibility,
+  relaunched and closed, with nothing refused.
+- A package made to get out: from its frame and from the page around it, every command of the program is refused (paths,
+  events, windows, titles, the accessibility check, opening a player). It cannot read the main window's page or its
+  files, frame it, open a window, install a worker, send its window to another page, or ask for the package again. It
+  can reach the player's own page, as SCORM needs, so a hostile course could change what its own log shows.
+- The sample courses: the SCORM 2004 lesson and the third-party SCORM 1.2 course play, log and relaunch as before, and
+  the main window's accessibility check and Make it smaller work under its tighter policy.
+- **Found, and not new**: OpenStage Author's cmi5 and xAPI lessons open but send nothing in the built program, here and
+  in 0.6.0 alike. They send only to an https address, or to a host called exactly `localhost`, and the program's is
+  neither (the browser preview's is, which is where they were seen to track). Packages wrapped by Package Doctor do send.
+- The main window's title follows the package; closing it with a change waiting asks first, with Keep focused; closing
+  it closes the test player.
+
+The test player, in the built program and in the browser preview, before it had a window of its own:
 
 - OpenStage Author's test lesson in SCORM 2004, cmi5 and xAPI: plays, tracks, resumes after Leave and relaunch, and
   nothing is refused. (A cmi5 lesson's last statement arriving just after a relaunch is accepted, as an LMS would.)

@@ -3,6 +3,7 @@
 //
 //   node tools/build-installer.mjs            build the setup file (not signed), for checking
 //   node tools/build-installer.mjs --sign     build it from the release's tagged commit, and sign every program in it and the setup itself
+//   node tools/build-installer.mjs --program  build only the program, with no installer, the same way (OPEN PACKAGE DOCTOR.bat)
 //
 // What it does, in order:
 //   1. reads the version (app/src-tauri/tauri.conf.json) and checks that Cargo.toml and both package.json files say the same. With --sign it
@@ -11,7 +12,7 @@
 //   2. builds the program and its installer with Tauri. Rust is given --remap-path-prefix for the user folder, Rust's own folders and this
 //      repository, and the linker is told to name the debug file without its folder, so no folder name of the building computer is written in;
 //   3. checks Tauri's installer script (the web view's setup is carried inside the installer, never downloaded while installing), unpacks the
-//      setup with 7-Zip and checks every program in it: none may name this computer's user folder, and with --sign every one, and the setup,
+//      setup with 7-Zip and checks every program in it: none may name this computer's folders, and with --sign every one, and the setup,
 //      must be signed and timestamped by the publisher (OPENSTAGE_SIGN_PUBLISHER when it is set), except the web view's setup, which keeps its
 //      maker's signature. Signing is done by Tauri's sign command with tools/sign_windows.py (the suite's shared copy; its top says which
 //      settings it needs; they come from the environment and are never written into the repository);
@@ -80,13 +81,20 @@ function rustEnv(more = {}) {
   return env;
 }
 
-/** The files among `files` that name this computer's user folder (as text or as UTF-16, either kind of slash, any case). */
-export function namingUserFolder(files, home = homedir()) {
-  const needles = [...new Set([home.toLowerCase(), home.replace(/\\/g, "/").toLowerCase()])];
+/** The folders of this computer that no built program may name: the user's, this repository, and the folder it is in. */
+export function privateFolders(home = homedir(), repo = root) {
+  const above = dirname(resolve(repo));
+  return [home, resolve(repo), ...(dirname(above) === above ? [] : [above])];
+}
+
+/** The files among `files` that name one of `folders` (as text or as UTF-16, either kind of slash, any case). */
+export function namingFolders(files, folders = privateFolders()) {
+  const needles = [...new Set(folders.flatMap((f) => [f.toLowerCase(), f.replace(/\\/g, "/").toLowerCase()]))];
   return files.filter((file) => {
-    const text = readFileSync(file).toString("latin1").toLowerCase();
-    const wide = readFileSync(file).toString("utf16le").toLowerCase();
-    return needles.some((n) => text.includes(n) || wide.includes(n));
+    const bytes = readFileSync(file);
+    // UTF-16 text may start at an odd byte, so it is read from both.
+    const readings = [bytes.toString("latin1"), bytes.toString("utf16le"), bytes.subarray(1).toString("utf16le")].map((t) => t.toLowerCase());
+    return needles.some((n) => readings.some((t) => t.includes(n)));
   });
 }
 
@@ -139,9 +147,9 @@ function checkSetup(setup, sign) {
     const unpacked = spawnSync(sevenZip, ["x", "-y", `-o${work}`, setup], { encoding: "utf8" });
     if (unpacked.status !== 0) fail(`7-Zip could not unpack the setup: ${(unpacked.stdout + unpacked.stderr).slice(-400)}`);
     const inside = programsIn(work);
-    const named = namingUserFolder(inside);
-    if (named.length > 0) fail(`these programs in the setup name this computer's user folder: ${named.map((f) => relative(work, f)).join(", ")}`);
-    say(`  ${inside.length} programs in the setup; none names this computer's user folder`);
+    const named = namingFolders(inside);
+    if (named.length > 0) fail(`these programs in the setup name this computer's folders: ${named.map((f) => relative(work, f)).join(", ")}`);
+    say(`  ${inside.length} programs in the setup; none names this computer's folders`);
     if (!sign) return;
     const theirs = inside.filter((f) => MAKERS_FILES.has(f.split(/[\\/]/).pop().toLowerCase()));
     const ours = [setup, ...inside.filter((f) => !theirs.includes(f))];
@@ -158,6 +166,8 @@ function checkSetup(setup, sign) {
 
 function main(argv) {
   const sign = argv.includes("--sign");
+  const programOnly = argv.includes("--program");
+  if (sign && programOnly) fail("--program makes no installer, so there is nothing to sign.");
 
   say("1. The version.");
   const found = versions();
@@ -166,7 +176,7 @@ function main(argv) {
   if (!version || differ.length > 0) fail(`the version is not the same everywhere: ${Object.entries(found).map(([f, v]) => `${f} ${v}`).join(", ")}`);
   const tag = `v${version}`;
   say(`  ${version} everywhere`);
-  say(`OpenStage Package Doctor ${version}: building the installer${sign ? ` and signing it, from the commit tagged ${tag}` : " (not signed)"}.`);
+  say(`OpenStage Package Doctor ${version}: building ${programOnly ? "the program" : "the installer"}${sign ? ` and signing it, from the commit tagged ${tag}` : " (not signed)"}.`);
   if (sign) {
     const why = notTagged(tag);
     if (why) fail(`a signed build is made only from the release's tagged commit with nothing changed, and ${why}`);
@@ -182,19 +192,24 @@ function main(argv) {
     writeFileSync(signConfig, JSON.stringify({ bundle: { windows: { signCommand: { cmd: "python", args: ["-I", signScript, "--description", "OpenStage Package Doctor", "%1"] } } } }, null, 1) + "\n");
   }
 
-  say("2. The program and the installer.");
+  say(programOnly ? "2. The program." : "2. The program and the installer.");
   if (existsSync(bundleDir)) for (const name of readdirSync(bundleDir)) if (name.endsWith("-setup.exe")) rmSync(join(bundleDir, name));
-  const tauri = [join(appDir, "node_modules", "@tauri-apps", "cli", "tauri.js"), "build", ...(signConfig ? ["--config", signConfig] : [])];
+  const tauri = [join(appDir, "node_modules", "@tauri-apps", "cli", "tauri.js"), "build", ...(programOnly ? ["--no-bundle"] : []), ...(signConfig ? ["--config", signConfig] : [])];
   if (run(process.execPath, tauri, { cwd: appDir, env: rustEnv({ OPENSTAGE_SIGN_METADATA: join(signDir, "metadata.json") }) }) !== 0) {
     fail("the program or the installer did not build. What Tauri said is above.");
+  }
+  if (programOnly) {
+    if (namingFolders([appExe]).length > 0) fail(`the program names this computer's folders: ${appExe}`);
+    say(`Done: ${appExe}\n  it does not name this computer's folders`);
+    return;
   }
   const setups = existsSync(bundleDir) ? readdirSync(bundleDir).filter((n) => n.endsWith("-setup.exe")) : [];
   if (setups.length !== 1) fail(`expected one setup file in ${bundleDir}, found ${setups.length}.`);
   const setup = join(bundleDir, setups[0]);
 
   say("3. Checks.");
-  if (namingUserFolder([appExe]).length > 0) fail(`the program names this computer's user folder: ${appExe}`);
-  say("  the program does not name this computer's user folder");
+  if (namingFolders([appExe]).length > 0) fail(`the program names this computer's folders: ${appExe}`);
+  say("  the program does not name this computer's folders");
   const mode = existsSync(nsisScript) ? webviewMode(readFileSync(nsisScript, "utf8")) : null;
   if (mode !== "embedBootstrapper" && mode !== "offlineInstaller") {
     fail(`the installer would get the web view's setup by ${mode ?? "an unknown way"}, which downloads it while installing. tauri.conf.json must embed it.`);

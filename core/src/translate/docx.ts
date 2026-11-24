@@ -4,13 +4,16 @@
 // a line break), the Word form of XLIFF's tags; they are checked when the table comes back, just as XLIFF's are.
 // The table is read back from the Translation column. Tracked changes count as accepted; deleted text is left out.
 
-import { strToU8, unzipSync, zipSync } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { parseXml, type XmlElement } from "../xml.ts";
+import { ZipArchive, ZipError } from "../zip.ts";
 import type { Extraction } from "./extract.ts";
 import { TranslationError, xattr, xtext, type Item } from "./inline.ts";
 import { checkLanguage } from "./xliff.ts";
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+/** The most a Word table's text may unpack to: many times the longest course's. */
+const MAX_DOCUMENT = 200 * 1024 * 1024;
 
 /** The items as text with markers: [[n]] opens, [[/n]] closes (n the opening tag's number), [[n/]] stands alone. */
 export function markedText(items: Item[]): string {
@@ -146,14 +149,22 @@ export interface ReadTable {
 
 /** Reads a translated Word table made by writeDocxTable. */
 export function readDocxTable(bytes: Uint8Array): ReadTable {
-  let files: Record<string, Uint8Array>;
+  const notWord = "The file is not a Word document (.docx) that can be opened. Save it from Word as a .docx and try again.";
+  // Read from the zip's own table first, so a file made to exhaust memory is refused before anything is unpacked.
+  let zip: ZipArchive;
   try {
-    files = unzipSync(bytes, { filter: (f) => f.name === "word/document.xml" });
+    zip = new ZipArchive(bytes);
   } catch {
-    throw new TranslationError("The file is not a Word document (.docx) that can be opened. Save it from Word as a .docx and try again.");
+    throw new TranslationError(notWord);
   }
-  const xml = files["word/document.xml"];
-  if (!xml) throw new TranslationError("The file is not a Word document: it has no word/document.xml.");
+  const entry = zip.entries.find((e) => e.path === "word/document.xml");
+  if (!entry) throw new TranslationError("The file is not a Word document: it has no word/document.xml.");
+  let xml: Uint8Array;
+  try {
+    xml = zip.read(entry, MAX_DOCUMENT);
+  } catch (e) {
+    throw new TranslationError(e instanceof ZipError && e.code === "too-large" ? `The Word document was not opened. ${e.message}` : notWord);
+  }
   const root = parseXml(new TextDecoder().decode(xml));
   const rows = new Map<string, string>();
   let targetLanguage: string | undefined;

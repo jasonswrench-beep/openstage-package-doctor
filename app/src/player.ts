@@ -1,6 +1,7 @@
 // The test player: the course in a frame, played the way an LMS plays it, with a log beside it of everything the course
-// tells the LMS. The course's files are served from the open zip by a service worker (player-sw.ts) on the window's own
-// site, so a SCORM course finds the API object on this window, as it would on an LMS's page. For xAPI and cmi5 the same
+// tells the LMS. It has a window of its own (player-main.ts, src-tauri/src/player.rs), because the course runs its own
+// code and can reach this page. The course's files are served from the zip by a service worker (player-sw.ts) on this
+// window's own site, so a SCORM course finds the API object on this window, as it would on an LMS's page. For xAPI and cmi5 the same
 // worker carries the course's requests to a stand-in LRS. Everything stays on this computer.
 // Accessibility: the player is a section with its own heading; the controls are ordinary buttons and selects; the log
 // and the LMS's record are in a region that can be scrolled by keyboard; what matters (the course started, finished,
@@ -10,7 +11,7 @@ import { SEVERITY_ORDER, SEVERITY_WORDS } from "../../core/src/findings.ts";
 import type { Mode } from "../../core/src/play/scorm-common.ts";
 import { STANDARD_WORDS, type PlaySession } from "../../core/src/play/session.ts";
 import { badge, copyText, findingItem, h } from "./dom.ts";
-import { a11yView, canCheck, checkSnapshot, snapshotPages } from "./a11y.ts";
+import { a11yView, checkSnapshot, snapshotPages, type PackageCheck } from "./a11y.ts";
 import type { ZipArchive } from "../../core/src/zip.ts";
 import { icon } from "./icons.ts";
 
@@ -19,8 +20,10 @@ export interface PlayerHost {
   /** The open zip, for checking the page now showing against the package's style sheets. */
   archive?: ZipArchive;
   say(message: string): void;
-  /** Called when the person goes back to the report. */
-  back(): void;
+  /** Closes the test player's window. */
+  close(): void;
+  /** Runs the accessibility check on a message (a11y.ts, packMessage). Not there in the browser preview. */
+  check?(message: Uint8Array): Promise<PackageCheck>;
 }
 
 const LOG_SHOWN = 300;
@@ -89,11 +92,11 @@ export async function openPlayer(session: PlaySession, host: PlayerHost, first =
 
   // ---- the controls
   const title = h("h1", { id: "player-title", tabindex: "-1" }, "Test player");
-  const backButton = h("button", { type: "button", class: "button" }, "Back to the report");
+  const closeButton = h("button", { type: "button", class: "button" }, "Close the test player");
   const relaunchButton = h("button", { type: "button", class: "button" }, "Leave and relaunch");
   const resetButton = h("button", { type: "button", class: "button" }, "Empty the learner's record");
   const copyButton = h("button", { type: "button", class: "button" }, icon("copy"), "Copy log");
-  const checkButton = canCheck() && host.archive ? h("button", { type: "button", class: "button" }, "Check this page's accessibility") : null;
+  const checkButton = host.check && host.archive ? h("button", { type: "button", class: "button" }, "Check this page's accessibility") : null;
   const pageCheck = h("div", {});
   const partSelect = h("select", { id: "player-part" }, ...session.playable.map((p) => h("option", { value: String(p.index) }, `${p.index + 1}. ${p.title}${p.tracked ? "" : " (asset)"}`)));
   partSelect.value = String(part);
@@ -136,11 +139,12 @@ export async function openPlayer(session: PlaySession, host: PlayerHost, first =
         "div",
         { class: "player-head" },
         title,
-        h("p", { class: "muted" }, `Plays the course as a ${standard} LMS would, and logs everything the course tells it. The learner, "Learner, Test", is made up, and nothing is sent anywhere or kept once this window closes.`),
+        h("p", { class: "muted" }, `Plays the course as a ${standard} LMS would, and logs everything the course tells it. The learner, "Learner, Test", is made up, and Package Doctor sends nothing anywhere and keeps nothing once this window closes.`),
+        h("p", { class: "muted" }, "The course runs its own code here, as it would on an LMS. It plays in this window only, and cannot reach the rest of Package Doctor or your files. Its own pages may use the internet, as they would on an LMS; the log says when they do."),
         h(
           "div",
           { class: "player-tools" },
-          backButton,
+          closeButton,
           session.playable.length > 1 ? h("label", { class: "field" }, "Part ", partSelect) : null,
           h("label", { class: "field" }, "Launch ", modeSelect),
           relaunchButton,
@@ -274,13 +278,10 @@ export async function openPlayer(session: PlaySession, host: PlayerHost, first =
     host.say(message);
   }
 
-  backButton.addEventListener("click", async () => {
+  closeButton.addEventListener("click", async () => {
+    // The course is let go first, so it can tidy up as it would when a learner leaves.
     await empty();
-    delete w.API;
-    delete w.API_1484_11;
-    session.onChange = () => {};
-    active = undefined;
-    host.back();
+    host.close();
   });
   relaunchButton.addEventListener("click", () => {
     void start(part).then(() => host.say(`Relaunched. The course was closed and opened again, as when a learner comes back.`));
@@ -300,7 +301,7 @@ export async function openPlayer(session: PlaySession, host: PlayerHost, first =
     checkButton.disabled = true;
     host.say("Checking the page as it is now...");
     try {
-      const check = await checkSnapshot(`${session.playable[part]!.title}, as it is now`, pages, host.archive!);
+      const check = await checkSnapshot(`${session.playable[part]!.title}, as it is now`, pages, host.archive!, host.check!);
       const time = new Date().toLocaleTimeString();
       pageCheck.replaceChildren(
         h("h2", {}, "Accessibility of this page"),

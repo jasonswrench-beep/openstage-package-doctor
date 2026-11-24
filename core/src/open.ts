@@ -7,7 +7,7 @@ import type { OpenedPackage, PackageFile } from "./model.ts";
 import { FileIndex, folderOf } from "./paths.ts";
 import { readScorm } from "./scorm.ts";
 import { decodeXmlBytes, parseXml, XmlError } from "./xml.ts";
-import { ZipArchive, ZipError, type ZipEntry } from "./zip.ts";
+import { oversized, ZipArchive, ZipError, type ZipEntry } from "./zip.ts";
 
 const MANIFEST_NAMES = ["imsmanifest.xml", "cmi5.xml", "tincan.xml"] as const;
 type ManifestName = (typeof MANIFEST_NAMES)[number];
@@ -88,6 +88,9 @@ export function openPackageSession(bytes: Uint8Array, fileName: string): Package
     const methods = [...new Set(oddMethod.map((e) => names[e.method] ?? `method ${e.method}`))];
     findings.push(finding("zip-method", `${oddMethod.length} files are packed with ${methods.join(" and ")}: ${list(oddMethod.map((e) => e.path))}.`));
   }
+  const tooLarge = entries.map((e) => ({ path: e.path, why: e.encrypted ? undefined : oversized(e) })).filter((x) => x.why);
+  for (const x of tooLarge.slice(0, 20)) findings.push(finding("zip-oversized", x.why!, { file: x.path }));
+  if (tooLarge.length > 20) findings.push(finding("zip-oversized", `And ${tooLarge.length - 20} more files like it.`));
   const backslashed = archive.entries.filter((e) => e.rawName.includes("\\")).map((e) => e.rawName);
   if (backslashed.length) findings.push(finding("zip-backslash", `${backslashed.length} names, such as ${list(backslashed, 2)}.`));
   const unsafe = archive.entries.filter((e) => e.path.startsWith("/") || /^[a-z]:/i.test(e.path) || e.path.split("/").includes("..")).map((e) => e.rawName);
@@ -146,7 +149,7 @@ export function openPackageSession(bytes: Uint8Array, fileName: string): Package
       raw = archive.read(entry);
     } catch (e) {
       damaged.push(chosen.path);
-      if (!entry.encrypted) findings.push(finding("zip-damaged", e instanceof Error ? e.message : `${chosen.path} could not be unpacked.`, { file: chosen.path }));
+      if (!entry.encrypted && !oversized(entry)) findings.push(finding("zip-damaged", e instanceof Error ? e.message : `${chosen.path} could not be unpacked.`, { file: chosen.path }));
     }
     const which = chosen.base.toLowerCase() as ManifestName;
     report.kindLabel = which === "imsmanifest.xml" ? "SCORM or IMS package (manifest unreadable)" : which === "cmi5.xml" ? "cmi5 (course structure unreadable)" : "xAPI (tincan.xml unreadable)";
@@ -185,7 +188,7 @@ export function openPackageSession(bytes: Uint8Array, fileName: string): Package
       const text = readText(path, LINK_SCAN_LIMIT);
       if (text === undefined) {
         const e = byPath.get(path);
-        if (e && !e.encrypted && e.size <= LINK_SCAN_LIMIT) damaged.push(path);
+        if (e && !e.encrypted && e.size <= LINK_SCAN_LIMIT && !oversized(e)) damaged.push(path);
       }
       return text;
     },
@@ -193,7 +196,7 @@ export function openPackageSession(bytes: Uint8Array, fileName: string): Package
   );
   findings.push(...linkCheck.findings);
   for (const path of damaged) {
-    if (!findings.some((f) => f.id === "zip-damaged" && f.file === path)) {
+    if (!findings.some((f) => (f.id === "zip-damaged" || f.id === "zip-oversized") && f.file === path)) {
       const e = byPath.get(path)!;
       let message = `${path} could not be unpacked.`;
       try { archive.read(e); } catch (err) { if (err instanceof Error) message = err.message; }

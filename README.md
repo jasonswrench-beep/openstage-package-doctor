@@ -36,7 +36,8 @@ Part of the OpenStage suite. Free and open source under the Apache License 2.0.
   is kept for a learner who comes back. A zip of web pages that is not a course yet can be wrapped from its report.
   The new package opens at once, to check it and play it.
 - It tells a SCORM course from other files called `imsmanifest.xml`, such as a question library exported from an LMS.
-- **Plays it** in a test player, the way an LMS would, with a log beside it of everything the course tells the LMS:
+- **Plays it** in a test player, the way an LMS would, with a log beside it of everything the course tells the LMS. A
+  course runs its own code, so it plays in a window of its own that cannot reach the report, the program or your files:
   - for SCORM 1.2 and 2004, every call to the LMS's API, what the LMS answered, and why it refused a value (a status
     word it does not know, a score out of range, a SCORM 2004 name sent to a SCORM 1.2 LMS)
   - for xAPI and cmi5, every statement and request to a stand-in learning record store, checked against xAPI's rules,
@@ -95,9 +96,11 @@ Needs Node.js 22.18 or later. Building the program needs Rust as well.
   (`core/src/media/`), translation (`core/src/translate/`) and wrapping a file or folder as a package
   (`core/src/wrap/`). The window, the command line and the tests all use it.
 - `app/`: the window, a Tauri program (a Rust shell around a web page), with the suite's look. The Rust side runs the
-  suite's accessibility engine (`openstage-a11y`, from openstage-core) on the files the page sends it. The test player's
-  service worker serves the course's pages from the open zip on the window's own site, so a SCORM course finds the
-  LMS's API there, as it would in an LMS. Pictures and video are made smaller with the window's own codecs
+  suite's accessibility engine (`openstage-a11y`, from openstage-core) on the files the page sends it. The test player
+  is a window of its own (`app/src-tauri/src/player.rs`, `app/src/player-main.ts`), on a web address of its own that is
+  new for every play, in a private profile, with permission to call nothing: that is where a course's own code runs. Its
+  service worker serves the course's pages from the zip on that window's own site, so a SCORM course finds the LMS's API
+  there, as it would in an LMS. Pictures and video are made smaller with the window's own codecs
   (WebCodecs, which on Windows use Windows' H.264 encoder): no separate program, and nothing uploaded.
 - `docs/`: the list of checks, made from the code.
 
