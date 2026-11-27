@@ -12,33 +12,51 @@ Anything not on `ROADMAP.md` is agreed with the user first.
 - `core/`: TypeScript, run directly by Node (22.18 or later, type stripping), bundled into the window by esbuild.
   Reading the zip (`zip.ts`), XML (`xml.ts`), the three manifests (`scorm.ts`, `cmi5.ts`), links (`links.ts`), putting
   it together (`open.ts`), the text report (`report.ts`) and the command line (`cli.ts`). Every finding's words are in
-  `findings.ts`. The test player's parts are in `core/src/play/`: the stand-in SCORM 1.2 and 2004 LMSs
-  (`scorm12.ts`, `scorm2004.ts`), the stand-in LRS (`lrs.ts`), cmi5's launch and rules (`cmi5.ts`), and the sitting
-  that serves the files and keeps the log (`session.ts`). They are as strict as the standards, so a value one LMS
-  accepts and another refuses shows as refused, with the reason. Writing a new package is `write.ts` (files not
-  changed are copied exactly as stored); `media/shrink.ts` chooses what to make smaller and `media/wav.ts` does WAV
-  sound. Translation is `translate/`: `inline.ts` and `xliff.ts` are OpenStage Author's XLIFF 1.2 form (its
-  `tools/xliff.py`), ported to TypeScript so both programs write the same thing; `extract.ts` finds the words in any
-  package's pages, captions and manifest and rebuilds each file byte for byte except the words (in its own
-  encoding); `docx.ts` is the translation table (.docx); `apply.ts` puts a translation back. Wrapping a PDF, a video or a folder is
-  `wrap/`: `manifests.ts` (adapted from Author's manifest writers, without schemaLocation), `runtime.ts` (the
-  tracking script that goes into the package, plain JavaScript) and `wrap.ts` (the start page and the zip). The
-  tests run the tracking script against the test player's stand-in LMS and LRS (`test/wrap.test.ts`), so what
-  Package Doctor writes is held to the rules it checks others by.
-- `app/`: the Tauri window. `src/main.ts` draws the report and `src/player.ts` the test player. The Rust side
-  (`src-tauri/`) is the window and one command, `check_accessibility` (`src-tauri/src/a11y.rs`): the page sends it
-  the package's pages, style sheets and documents in one message (`src/a11y.ts`, `packMessage`), and it runs the
-  suite's engine, `openstage-a11y` at tag `a11y-v0.1.0`, on them in memory with the engine's public parts (its own
-  folder check reads only from disk). `cargo test` in `src-tauri` tests it; RUN TESTS.bat runs it too. The test
-  player's "Check this page's accessibility" sends the page as it is now, without its scripts. `src/player-sw.ts` is a service worker (scope `/play/`) that hands each request a
-  course makes to the window over a BroadcastChannel; the window answers from the zip. This keeps the course on the
-  window's own site, which SCORM needs (the course looks for `window.API` in the windows above it), with no Rust.
-  `src/wrap-view.ts` is Make a course package. `src/changes.ts` is the Change the package view and `src/shrink.ts` makes pictures and MP4 video smaller with the
+  `findings.ts`. The test player's parts are in `core/src/play/`: the stand-in SCORM 1.2 and 2004 LMSs (`scorm12.ts`,
+  `scorm2004.ts`), the stand-in LRS (`lrs.ts`), cmi5's launch and rules (`cmi5.ts`), and the sitting that serves the
+  files and keeps the log (`session.ts`). They are as strict as the standards, so a value one LMS accepts and another
+  refuses shows as refused, with the reason. Writing a new package is `write.ts` (files not changed are copied exactly
+  as stored); `media/shrink.ts` chooses what to make smaller and `media/wav.ts` does WAV sound. Translation is
+  `translate/`: `inline.ts` and `xliff.ts` are OpenStage Author's XLIFF 1.2 form (its `tools/xliff.py`), ported to
+  TypeScript so both programs write the same thing; `extract.ts` finds the words in any package's pages, captions and
+  manifest and rebuilds each file byte for byte except the words (in its own encoding); `docx.ts` is the translation
+  table (.docx); `apply.ts` puts a translation back. Wrapping a PDF, a video or a folder is `wrap/`: `manifests.ts`
+  (adapted from Author's manifest writers, without schemaLocation), `runtime.ts` (the tracking script that goes into
+  the package, plain JavaScript) and `wrap.ts` (the start page and the zip). The tests run the tracking script against
+  the test player's stand-in LMS and LRS (`test/wrap.test.ts`), so what Package Doctor writes is held to the rules it
+  checks others by.
+- `app/`: the Tauri program. `src/main.ts` draws the main window (the report, Change the package, Make a course
+  package); `src/changes.ts` is Change the package and `src/shrink.ts` makes pictures and MP4 video smaller with the
   browser's own codecs (WebCodecs), reading MP4 with mp4box.js and writing it with mp4-muxer. No ffmpeg: it is LGPL
-  or GPL. Saving uses the window's Save As box (`showSaveFilePicker`); WebView2 will not save into system folders
-  such as AppData.
-- `tools/`: `build-installer.mjs` makes the release's installer (`--sign` signs it, only from the tagged commit) and
-  `sign_windows.py` is the suite's shared signing script, unchanged. `docs/releasing.md` is how a release is made.
+  or GPL. `src/wrap-view.ts` is Make a course package. Saving uses the window's Save As box (`showSaveFilePicker`);
+  WebView2 will not save into system folders such as AppData.
+- **The test player is a window of its own**, because a course runs its own code (security review, November 2026).
+  The main window hands the package over (`src/player-link.ts`, the `open_player` command) and nothing comes back.
+  The Rust side (`src-tauri/src/player.rs`) opens a window labelled `player-<token>` at
+  `https://pdplayer.<token>.localhost/player.html`, a new address for every play, in a private profile. It is in no
+  capability, and its address is not one Tauri counts as the program's own, so it may call no command. Its page
+  (`web/player.html`, `src/player-main.ts`, `src/player.ts`) holds the stand-in LMS and the log; it asks `player.rs`
+  for the package once (`GET /package`), for the accessibility check (`POST /check`) and to close (`POST /close`),
+  and only that window may. A course can reach the player's page, as SCORM needs (`window.API` in the window above
+  it), and nothing beyond it. `src/player-sw.ts` is a service worker (scope `/play/`) that hands each request the
+  course makes to the player's page over a BroadcastChannel; the page answers from the zip. It is https, as an LMS
+  is: a course may send to an LRS only at an https address. A browser blocks http content on an https page before
+  the worker sees it, so each course page carries a report-only content policy (`core/src/play/session.ts`) and the
+  log lists what it asked for over http. In the browser preview (`npm run preview`) the player opens in a tab and
+  the package goes over a BroadcastChannel; that tab is not kept apart.
+- The Rust side (`src-tauri/`) has two commands, `check_accessibility` (`src-tauri/src/a11y.rs`) and `open_player`.
+  `build.rs` lists them, so each needs a permission, and only the main window's capability
+  (`capabilities/default.json`) grants them, with the few core permissions the window uses. The main window's content
+  policy (`tauri.conf.json`) names its own files only. `check_accessibility`: the page sends the package's pages,
+  style sheets and documents in one message (`src/a11y.ts`, `packMessage`; `src/message.ts` is the form every message
+  takes), and it runs the suite's engine, `openstage-a11y` at tag `a11y-v0.1.0`, on them in memory with the engine's
+  public parts (its own folder check reads only from disk). The test player's "Check this page's accessibility" sends
+  the page as it is now, without its scripts, through `POST /check`. `cargo test` in `src-tauri` tests both; RUN
+  TESTS.bat runs it too.
+- `tools/`: `build-installer.mjs` makes the release's installer (`--sign` signs it, only from the tagged commit;
+  `--program` builds only the program, which `OPEN PACKAGE DOCTOR.bat` uses) and `sign_windows.py` is the suite's
+  shared signing script, unchanged. It builds the web side itself, with the Node.js running it, and keeps this
+  computer's folder names out of the program. `docs/releasing.md` is how a release is made.
 - `branding/OpenStage_Package_Doctor.svg` is the program's icon (the author's, November 17, 2026). `app/web/logo.svg`
   is a copy of it, and `app/src-tauri/icons/` is made from it with `npx tauri icon` (then delete the android and ios
   folders it adds).
@@ -65,6 +83,9 @@ Anything not on `ROADMAP.md` is agreed with the user first.
   `app/src/app.css`, and `app/src/colors.test.ts` measures their contrast.
 - **Tests**: every check has a test that builds the package it is about (`core/test/helpers.ts` makes zips, broken ones
   included). No binary fixtures, and never a real person's course in the repository (`samples/` is ignored).
+- **A course never reaches the program.** Whatever runs a package's own code stays in the test player's window, with
+  no capability and an address of its own. Never put a course's pages, or the stand-in LMS, in the main window, and
+  never add the player's windows to a capability.
 - **Licences**: permissive dependencies only (MIT, BSD, Apache 2.0, ISC). No GPL or AGPL code, linked or copied.
   Record what is adopted in `NOTICE`.
 
