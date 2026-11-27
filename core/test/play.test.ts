@@ -267,6 +267,30 @@ test("the session serves the package's files, notes what is missing, and answers
   assert.equal(found.find((f) => f.id === "play-external")?.detail, "https://fonts.example.com.");
 });
 
+test("on https, as the program plays, a page is asked to report what it loads over http, and the log says so", () => {
+  const { report, archive } = openPackageSession(makeZip(Object.entries(SCORM12_FILES).map(([name, data]) => ({ name, data }))), "test.zip");
+  const s = new PlaySession(report, archive!, "https://pdplayer.0123456789abcdef0123456789abcdef.localhost", { id: "t2" });
+  const url = s.launch(0);
+  const policy = s.handle({ method: "GET", url, headers: {}, body: "" }).headers["content-security-policy-report-only"];
+  assert.equal(policy, `default-src 'self' https: wss: data: blob: about: 'unsafe-inline' 'unsafe-eval'; report-uri ${s.base}http-content`);
+  assert.equal(s.handle({ method: "GET", url: `${s.base}pkg/images/Logo.png`, headers: {}, body: "" }).headers["content-security-policy-report-only"], undefined, "only pages");
+  const report_ = (blocked: unknown) => s.handle({ method: "POST", url: `${s.base}http-content`, headers: {}, body: JSON.stringify({ "csp-report": { "blocked-uri": blocked } }) });
+  assert.equal(report_("http://script.example.test/a.js").status, 200);
+  report_("http://script.example.test/b.js");
+  report_("ws://socket.example.test/live");
+  for (const odd of ["https://fine.example.test/", "inline", "eval", 7, "javascript:alert(1)", "http://"]) report_(odd);
+  s.handle({ method: "POST", url: `${s.base}http-content`, headers: {}, body: "not json" });
+  const asked = s.log.filter((e) => e.text.startsWith("Asked for "));
+  assert.deepEqual(asked.map((e) => e.text), ["Asked for http://script.example.test", "Asked for ws://socket.example.test"], "once per site, only what is not secure");
+  assert.match(asked[0]!.refused!, /It is not over https\. An LMS is/);
+  const external = s.findings().find((f) => f.id === "play-external");
+  assert.equal(external?.severity, "warning");
+  assert.equal(external?.detail, "http://script.example.test, ws://socket.example.test.");
+  // Over http (the browser preview), the page gets no such policy: the worker sees those requests itself.
+  const plain = session(SCORM12_FILES);
+  assert.equal(plain.handle({ method: "GET", url: plain.launch(0), headers: {}, body: "" }).headers["content-security-policy-report-only"], undefined);
+});
+
 test("the session runs a SCORM 1.2 launch through its API and says what went wrong", () => {
   const s = session(SCORM12_FILES);
   s.launch(0);

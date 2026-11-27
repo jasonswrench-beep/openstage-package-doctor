@@ -76,6 +76,8 @@ pub async fn open_player(app: AppHandle, request: tauri::ipc::Request<'_>) -> Re
         .inner_size(1200.0, 860.0)
         .min_inner_size(640.0, 480.0)
         .incognito(true)
+        // https, as an LMS is: a course may trust an LRS only at an https address, and http content is blocked as it would be.
+        .use_https_scheme(true)
         .disable_drag_drop_handler()
         // The window stays on the player's page: a course may not send the whole window somewhere else. (A course
         // moving about inside its own frame is not a navigation of the window.)
@@ -95,7 +97,7 @@ pub fn close_players(app: &AppHandle) {
     *app.state::<PlayerState>().waiting.lock().unwrap() = None;
 }
 
-/// The player's host as the web view sees it: WebView2 shows `scheme://host` as `http://scheme.host`.
+/// The player's host as the web view sees it: WebView2 shows `scheme://host` as `https://scheme.host` (open_player asks for https).
 fn web_host(token: &str) -> String {
     format!("{SCHEME}.{token}.localhost")
 }
@@ -137,7 +139,7 @@ fn route(label: &str, host: &str, method: &Method, path: &str) -> Route {
 
 /// The player page's own policy: its own files by name, the frame for the course, and nothing else.
 fn policy(token: &str) -> String {
-    let o = format!("http://{}", web_host(token));
+    let o = format!("https://{}", web_host(token));
     format!(
         "default-src 'none'; script-src {o}/player.js; worker-src {o}/player-sw.js; style-src {o}/style.css; img-src {o}/logo.svg data:; \
          connect-src {o}/package {o}/check {o}/close; frame-src {o}/play/; base-uri 'none'; form-action 'none'; object-src 'none'"
@@ -277,7 +279,7 @@ mod tests {
     fn the_page_policy_names_its_own_files_only() {
         let p = policy(A);
         assert!(p.starts_with("default-src 'none'"));
-        assert!(p.contains(&format!("script-src http://pdplayer.{A}.localhost/player.js;")));
+        assert!(p.contains(&format!("script-src https://pdplayer.{A}.localhost/player.js;")));
         assert!(!p.contains("'self'") && !p.contains("unsafe"));
     }
 }

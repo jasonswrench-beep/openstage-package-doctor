@@ -97,8 +97,8 @@ Needs Node.js 22.18 or later. Building the program needs Rust as well.
   (`core/src/wrap/`). The window, the command line and the tests all use it.
 - `app/`: the window, a Tauri program (a Rust shell around a web page), with the suite's look. The Rust side runs the
   suite's accessibility engine (`openstage-a11y`, from openstage-core) on the files the page sends it. The test player
-  is a window of its own (`app/src-tauri/src/player.rs`, `app/src/player-main.ts`), on a web address of its own that is
-  new for every play, in a private profile, with permission to call nothing: that is where a course's own code runs. Its
+  is a window of its own (`app/src-tauri/src/player.rs`, `app/src/player-main.ts`), on an https address of its own that
+  is new for every play (https, as an LMS is), in a private profile, with permission to call nothing: that is where a course's own code runs. Its
   service worker serves the course's pages from the zip on that window's own site, so a SCORM course finds the LMS's API
   there, as it would in an LMS. Pictures and video are made smaller with the window's own codecs
   (WebCodecs, which on Windows use Windows' H.264 encoder): no separate program, and nothing uploaded.

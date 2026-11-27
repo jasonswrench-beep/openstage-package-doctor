@@ -194,7 +194,14 @@ function main(argv) {
 
   say(programOnly ? "2. The program." : "2. The program and the installer.");
   if (existsSync(bundleDir)) for (const name of readdirSync(bundleDir)) if (name.endsWith("-setup.exe")) rmSync(join(bundleDir, name));
-  const tauri = [join(appDir, "node_modules", "@tauri-apps", "cli", "tauri.js"), "build", ...(programOnly ? ["--no-bundle"] : []), ...(signConfig ? ["--config", signConfig] : [])];
+  // The web side is built here, by the Node.js running this, and Tauri is told not to build it again. Tauri would run
+  // `node build.mjs` in a command window, and a command window drops a search path longer than 8,191 characters, so on
+  // such a computer it finds no node at all.
+  if (run(process.execPath, ["build.mjs"], { cwd: appDir }) !== 0) fail("the window's web side did not build. What it said is above.");
+  const noWebBuild = join(tauriDir, "target", "no-web-build.json");
+  mkdirSync(dirname(noWebBuild), { recursive: true });
+  writeFileSync(noWebBuild, JSON.stringify({ build: { beforeBuildCommand: "" } }) + "\n");
+  const tauri = [join(appDir, "node_modules", "@tauri-apps", "cli", "tauri.js"), "build", ...(programOnly ? ["--no-bundle"] : []), "--config", noWebBuild, ...(signConfig ? ["--config", signConfig] : [])];
   if (run(process.execPath, tauri, { cwd: appDir, env: rustEnv({ OPENSTAGE_SIGN_METADATA: join(signDir, "metadata.json") }) }) !== 0) {
     fail("the program or the installer did not build. What Tauri said is above.");
   }

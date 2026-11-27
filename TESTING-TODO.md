@@ -99,9 +99,12 @@ The test player's own window, in the built program (November 24, 2026), driven o
   can reach the player's own page, as SCORM needs, so a hostile course could change what its own log shows.
 - The sample courses: the SCORM 2004 lesson and the third-party SCORM 1.2 course play, log and relaunch as before, and
   the main window's accessibility check and Make it smaller work under its tighter policy.
-- **Found, and not new**: OpenStage Author's cmi5 and xAPI lessons open but send nothing in the built program, here and
-  in 0.6.0 alike. They send only to an https address, or to a host called exactly `localhost`, and the program's is
-  neither (the browser preview's is, which is where they were seen to track). Packages wrapped by Package Doctor do send.
+- OpenStage Author's cmi5 and xAPI lessons send nothing in 0.6.0's built program: they send only to an https address,
+  or to a host called exactly `localhost` (the browser preview's, which is where they were seen to track). The test
+  player is on https now, as an LMS is (November 27, 2026): both lessons track, with nothing refused.
+- A course that loads files over http, on the https player: every such request is in the log as refused, frames
+  included (the old player never saw an http frame), with what an LMS would do. The page is asked to report them
+  (a report-only content policy, which blocks nothing), because the browser blocks them before the player could see.
 - The main window's title follows the package; closing it with a change waiting asks first, with Keep focused; closing
   it closes the test player.
 

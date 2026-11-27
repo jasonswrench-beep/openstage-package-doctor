@@ -86,6 +86,9 @@ export function contentType(path: string): string {
   return TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? "application/octet-stream";
 }
 
+/** Where the browser reports what a course's page asks for over http, under the sitting's own address. */
+const HTTP_REPORTS = "http-content";
+
 /** How much of the unpacked large files is kept: enough for a few long videos. */
 const KEEP_UNPACKED = 256 * 1024 * 1024;
 
@@ -309,6 +312,25 @@ export class PlaySession {
     if (first) this.add({ kind: "file", text: `Loaded from another website: ${key}` });
   }
 
+  /**
+   * Content the course asked for over http. The player is on https, as an LMS is, so the browser blocks it (or, for a
+   * picture, tries it over https) before the service worker could see it; it reports it instead (HTTP_REPORTS).
+   */
+  private noteInsecure(body: string): void {
+    let blocked: unknown;
+    try {
+      blocked = (JSON.parse(body) as { "csp-report"?: { "blocked-uri"?: unknown } })["csp-report"]?.["blocked-uri"];
+    } catch {
+      return;
+    }
+    if (typeof blocked !== "string" || !/^(http|ws):\/\//i.test(blocked) || !URL.canParse(blocked)) return;
+    const u = new URL(blocked);
+    const key = `${u.protocol}//${u.host}`;
+    const first = !this.outside.has(key);
+    this.outside.set(key, (this.outside.get(key) ?? 0) + 1);
+    if (first) this.add({ kind: "file", text: `Asked for ${key}`, refused: "It is not over https. An LMS is, and there a browser blocks scripts, frames, style sheets and data that are not; a picture, sound or video is tried over https instead." });
+  }
+
   /** Answers a request from the course's frame: one of its files, or the stand-in LRS or cmi5 fetch address. */
   handle(request: HttpRequest & { range?: string }): PlayResponse {
     const u = new URL(request.url);
@@ -325,6 +347,10 @@ export class PlaySession {
       }
       if (lms) return lms.lrs.handle(request);
       return text(404, "There is no LMS at this address.");
+    }
+    if (rest === HTTP_REPORTS && request.method === "POST") {
+      this.noteInsecure(request.body ?? "");
+      return text(200, "");
     }
     if (!rest.startsWith("pkg/")) return text(404, "Not part of this test.");
     const path = rest.slice(4).split("/").map((p) => safeDecode(p)).join("/");
@@ -353,6 +379,10 @@ export class PlaySession {
     }
     this.servedFiles++;
     const headers: Record<string, string> = { "content-type": contentType(entry.path), "accept-ranges": "bytes", "cache-control": "no-store" };
+    // Blocks nothing: it only has the browser say what the page asks for over http, which it never shows otherwise.
+    if (this.base.startsWith("https:") && /html/.test(headers["content-type"]!)) {
+      headers["content-security-policy-report-only"] = `default-src 'self' https: wss: data: blob: about: 'unsafe-inline' 'unsafe-eval'; report-uri ${this.base}${HTTP_REPORTS}`;
+    }
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.range ?? request.headers["range"] ?? request.headers["Range"] ?? "");
     if (range && (range[1] || range[2])) {
       const size = bytes.length;
