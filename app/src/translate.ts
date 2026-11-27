@@ -1,5 +1,5 @@
 // The Translate part of Change the package: the package's words out to a translator, as XLIFF (for a translation tool)
-// or a Word table, and the translation back in as changes, saved with the rest as a new package. A pseudo-translation
+// or a translation table (.docx), and the translation back in as changes, saved with the rest as a new package. A pseudo-translation
 // shows in the test player which words were reached and which were not, before anyone translates anything.
 // Accessibility: ordinary fields with labels and a list of common languages; the outcome in words in a status region
 // and the status line; each piece of text that could not be put back is listed with why.
@@ -56,7 +56,7 @@ export function translatePanel(state: PackageChanges, host: { say(message: strin
   };
 
   const xliffButton = h("button", { type: "button", class: "button" }, "Save as XLIFF for a translation tool...");
-  const docxButton = h("button", { type: "button", class: "button" }, "Save as a Word table...");
+  const docxButton = h("button", { type: "button", class: "button" }, "Save as a translation table (.docx)...");
   const pseudoButton = h("button", { type: "button", class: "button" }, "Try a pseudo-translation");
   const backButton = h("button", { type: "button", class: "button button--primary" }, "Open the translated file...");
   const pick = h("input", { type: "file", accept: ".xlf,.xliff,.docx", hidden: true }) as HTMLInputElement;
@@ -77,9 +77,9 @@ export function translatePanel(state: PackageChanges, host: { say(message: strin
     const langs = languages();
     if (!langs) return;
     const bytes = writeDocxTable(r.fileName, extract(), langs[0], langs[1]);
-    const name = await saveFile(bytes, `${baseName(r.fileName)} (${langs[1]}).docx`, { description: "Word document", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ending: ".docx" });
+    const name = await saveFile(bytes, `${baseName(r.fileName)} (${langs[1]}).docx`, { description: "Document (.docx)", mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ending: ".docx" });
     if (name) {
-      outcome.replaceChildren(h("p", {}, `Saved ${name}: a table of ${count} pieces of text, about ${words} words. The translator writes in its Translation column and saves it as a Word file; then open it with Open the translated file.`));
+      outcome.replaceChildren(h("p", {}, `Saved ${name}: a table of ${count} pieces of text, about ${words} words. The translator writes in its Translation column and saves it as a .docx file; then open it with Open the translated file.`));
       host.say(`Saved ${name}.`);
     }
   });
@@ -183,7 +183,7 @@ export function translatePanel(state: PackageChanges, host: { say(message: strin
     h("h2", { id: "translate-h" }, "Translate"),
     h("p", {}, `Words that can be translated here: ${reached}`),
     ex.notReached.length ? h("div", {}, h("p", {}, "Not reached here:"), h("ul", { class: "plain" }, ...ex.notReached.map((n) => h("li", {}, n)))) : null,
-    h("p", { class: "muted" }, "The XLIFF file is OpenStage's own form of XLIFF 1.2, the same as OpenStage Author writes, and any translation tool can read it. The Word table is for a translator who works in Word. Either way the translation comes back here and is checked: a piece whose tags or placeholders were changed stays in the original language and is listed."),
+    h("p", { class: "muted" }, "The XLIFF file is OpenStage's own form of XLIFF 1.2, the same as OpenStage Author writes, and any translation tool can read it. The translation table (.docx) is for a translator who works in a word processor. Either way the translation comes back here and is checked: a piece whose tags or placeholders were changed stays in the original language and is listed."),
     h(
       "div",
       { class: "play-start" },

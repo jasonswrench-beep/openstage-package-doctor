@@ -71,7 +71,7 @@ export const STATUS: Record<A11yStatus, { word: string; symbol: string }> = {
   "not-applicable": { word: "Not applicable", symbol: "–" },
 };
 
-const KIND_WORDS: Record<string, string> = { site: "Pages", html: "Page", docx: "Word document", pptx: "PowerPoint file", vtt: "Captions file", epub: "EPUB book" };
+const KIND_WORDS: Record<string, string> = { site: "Pages", html: "Page", docx: "Document (.docx)", pptx: "Presentation (.pptx)", vtt: "Captions file", epub: "EPUB book" };
 
 /** The kinds of file the engine reads, and the style sheets the pages need. PDFs are counted, not read. */
 const SENT = /\.(html?|xhtml|css|docx|pptx|vtt|epub)$/i;

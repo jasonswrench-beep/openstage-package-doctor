@@ -171,13 +171,13 @@ test("a pseudo-translation keeps the tags and placeholders and makes the words l
   assert.ok(words.length > plainText(items).length);
 });
 
-test("the Word table: markers stand for the tags, and a filled-in table comes back as translations", () => {
+test("the translation table (.docx): markers stand for the tags, and a filled-in table comes back as translations", () => {
   const { ex } = extracted({ "imsmanifest.xml": scorm12(), "index.html": PAGE });
   const units = ex.files.flatMap((f) => f.units);
   const para = units.find((u) => plainText(u.items).startsWith("Read"))!;
   assert.equal(markedText(para.items), "Read [[1]]each[[/1]] part, then [[3]]continue[[/3]].");
   const docx = writeDocxTable("course.zip", ex, "en", "fr");
-  // A translator fills in two rows in Word: one keeps the markers, one loses a marker.
+  // A translator fills in two rows: one keeps the markers, one loses a marker.
   const files = unzipSync(docx);
   let xml = strFromU8(files["word/document.xml"]!);
   const heading = units.find((u) => plainText(u.items) === "Listening well")!;
@@ -205,16 +205,16 @@ test("the Word table: markers stand for the tags, and a filled-in table comes ba
   // A lost marker is caught.
   const lost = matchTranslations(units, new Map([[para.id, { source: para.items, target: itemsFromMarked("Lisez chaque partie, puis [[3]]continuez[[/3]].", para.items) }]]));
   assert.match(lost.kept[0]!.why, /the tags were changed/);
-  assert.throws(() => readDocxTable(strToU8("not a zip")), /not a Word document/);
+  assert.throws(() => readDocxTable(strToU8("not a zip")), /not a \.docx document/);
   assert.throws(() => readDocxTable(makeZip([{ name: "other.xml", data: "x" }])), /it has no word\/document\.xml/);
 });
 
-test("a Word table made to exhaust memory is refused from its own table of contents, in words", () => {
+test("a translation table made to exhaust memory is refused from its own table of contents, in words", () => {
   const claims = (claimedSize: number, data = "<w/>".repeat(60)) => makeZip([{ name: "word/document.xml", data, method: 8, claimedSize }]);
-  assert.throws(() => readDocxTable(claims(0xfffffff0)), /The Word document was not opened\. word\/document\.xml is .* says it unpacks to 4\.0 GB, which is more than it can hold/);
+  assert.throws(() => readDocxTable(claims(0xfffffff0)), /The document was not opened\. word\/document\.xml is .* says it unpacks to 4\.0 GB, which is more than it can hold/);
   // Over this file's own limit, though a package's video could be as large: stored, so nothing else about it is odd.
   const stored = makeZip([{ name: "word/document.xml", data: "x", claimedSize: 201 * 1024 * 1024 }]);
   assert.throws(() => readDocxTable(stored), /more than the 200\.0 MB Package Doctor unpacks/);
   // A damaged one keeps its own words.
-  assert.throws(() => readDocxTable(makeZip([{ name: "word/document.xml", data: "<w/>", wrongCrc: true }])), /not a Word document/);
+  assert.throws(() => readDocxTable(makeZip([{ name: "word/document.xml", data: "<w/>", wrongCrc: true }])), /not a \.docx document/);
 });

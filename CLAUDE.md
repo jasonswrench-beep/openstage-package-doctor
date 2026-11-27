@@ -20,7 +20,7 @@ Anything not on `ROADMAP.md` is agreed with the user first.
   sound. Translation is `translate/`: `inline.ts` and `xliff.ts` are OpenStage Author's XLIFF 1.2 form (its
   `tools/xliff.py`), ported to TypeScript so both programs write the same thing; `extract.ts` finds the words in any
   package's pages, captions and manifest and rebuilds each file byte for byte except the words (in its own
-  encoding); `docx.ts` is the Word table; `apply.ts` puts a translation back. Wrapping a PDF, a video or a folder is
+  encoding); `docx.ts` is the translation table (.docx); `apply.ts` puts a translation back. Wrapping a PDF, a video or a folder is
   `wrap/`: `manifests.ts` (adapted from Author's manifest writers, without schemaLocation), `runtime.ts` (the
   tracking script that goes into the package, plain JavaScript) and `wrap.ts` (the start page and the zip). The
   tests run the tracking script against the test player's stand-in LMS and LRS (`test/wrap.test.ts`), so what
@@ -54,8 +54,10 @@ Anything not on `ROADMAP.md` is agreed with the user first.
   tracking. A missing picture is a *warning*, not a problem. Say what was not checked (the report's "Not checked").
 - **Plain words.** Every finding has a title, what was found in this package, where, and what to do. No jargon a
   faculty member would need to look up, but the manifest's own names are given where they help someone fix it.
-- **Wording**: no tool is described as an alternative to a named product or compared with one. Naming a product where
-  a user needs the name (an LMS, the program that made a package) is fine.
+- **Wording**: no tool is described as an alternative to a named product or compared with one. LMS names may be used.
+  Other products (authoring programs, office programs) are named only in a list of several given as examples, such as
+  "Storyline, Rise and Captivate"; one product alone is said generically, by kind or file type ("a translation table
+  (.docx)", "a presentation (.pptx)"). The author's rule, 2026-11-27.
 - **AI stays optional.** Nothing here needs a model.
 - **Accessibility of the window itself**: everything works by keyboard and with a screen reader, focus is always
   visible, states are words and never colour alone, the report is navigable by headings. The suite's look is

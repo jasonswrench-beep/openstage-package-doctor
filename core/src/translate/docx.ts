@@ -1,7 +1,7 @@
-// A Word table for translating a package, for a translator who works in Word rather than a translation tool: one row
+// A translation table (.docx) for a translator who works in a word processor rather than a translation tool: one row
 // for each piece of text, with its number, the original, an empty column for the translation, and what it is. Bold,
 // links and the like show as numbered markers ([[1]] ... [[/1]], and [[2/]] for something that stands alone, such as
-// a line break), the Word form of XLIFF's tags; they are checked when the table comes back, just as XLIFF's are.
+// a line break), the table's form of XLIFF's tags; they are checked when the table comes back, just as XLIFF's are.
 // The table is read back from the Translation column. Tracked changes count as accepted; deleted text is left out.
 
 import { strToU8, zipSync } from "fflate";
@@ -12,7 +12,7 @@ import { TranslationError, xattr, xtext, type Item } from "./inline.ts";
 import { checkLanguage } from "./xliff.ts";
 
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-/** The most a Word table's text may unpack to: many times the longest course's. */
+/** The most a translation table's text may unpack to: many times the longest course's. */
 const MAX_DOCUMENT = 200 * 1024 * 1024;
 
 /** The items as text with markers: [[n]] opens, [[/n]] closes (n the opening tag's number), [[n/]] stands alone. */
@@ -77,7 +77,7 @@ function cell(width: number, content: string, shade = ""): string {
   return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ""}</w:tcPr>${content}</w:tc>`;
 }
 
-/** The Word table for translating `extraction` from `source` into `target`, as a .docx file. */
+/** The translation table for `extraction` from `source` into `target`, as a .docx file. */
 export function writeDocxTable(packageName: string, extraction: Extraction, source: string, target: string): Uint8Array {
   checkLanguage(source, "course's language");
   checkLanguage(target, "language to translate into");
@@ -97,7 +97,7 @@ export function writeDocxTable(packageName: string, extraction: Extraction, sour
     para(`From ${source} into ${target}.`),
     para("Write each translation in the Translation column, beside its original. Leave the Number column and the Original column as they are: Package Doctor finds each row by its number and checks the original still matches the package."),
     para("Markers such as [[1]] and [[/1]] mark words that are bold, a link or similar: keep each pair around the words it belongs to (you may move them). A marker such as [[2/]] is something in the text, such as a line break or a picture: keep it. Keep any {placeholder} exactly as it is."),
-    para("A row left empty stays in the original language. When you are done, save the document as a Word file (.docx) and open it in Package Doctor's Translate part."),
+    para("A row left empty stays in the original language. When you are done, save the document as a .docx file and open it in Package Doctor's Translate part."),
     `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>${borders}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${header}${rows.join("")}</w:tbl>`,
     para(""),
     `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/></w:sectPr>`,
@@ -147,9 +147,9 @@ export interface ReadTable {
   rows: Map<string, string>;
 }
 
-/** Reads a translated Word table made by writeDocxTable. */
+/** Reads a translation table made by writeDocxTable, once it is filled in. */
 export function readDocxTable(bytes: Uint8Array): ReadTable {
-  const notWord = "The file is not a Word document (.docx) that can be opened. Save it from Word as a .docx and try again.";
+  const notWord = "The file is not a .docx document that can be opened. Save it as a .docx file and try again.";
   // Read from the zip's own table first, so a file made to exhaust memory is refused before anything is unpacked.
   let zip: ZipArchive;
   try {
@@ -158,12 +158,12 @@ export function readDocxTable(bytes: Uint8Array): ReadTable {
     throw new TranslationError(notWord);
   }
   const entry = zip.entries.find((e) => e.path === "word/document.xml");
-  if (!entry) throw new TranslationError("The file is not a Word document: it has no word/document.xml.");
+  if (!entry) throw new TranslationError("The file is not a .docx document: it has no word/document.xml.");
   let xml: Uint8Array;
   try {
     xml = zip.read(entry, MAX_DOCUMENT);
   } catch (e) {
-    throw new TranslationError(e instanceof ZipError && e.code === "too-large" ? `The Word document was not opened. ${e.message}` : notWord);
+    throw new TranslationError(e instanceof ZipError && e.code === "too-large" ? `The document was not opened. ${e.message}` : notWord);
   }
   const root = parseXml(new TextDecoder().decode(xml));
   const rows = new Map<string, string>();
@@ -190,6 +190,6 @@ export function readDocxTable(bytes: Uint8Array): ReadTable {
     }
   };
   walk(root);
-  if (!found) throw new TranslationError("No translation table was found in the document. Use the Word table Package Doctor made, with its Number, Original and Translation columns.");
+  if (!found) throw new TranslationError("No translation table was found in the document. Use the translation table Package Doctor made, with its Number, Original and Translation columns.");
   return { targetLanguage, rows };
 }

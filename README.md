@@ -57,7 +57,7 @@ Part of the OpenStage suite. Free and open source under the Apache License 2.0.
   - **replaces any file** with one you choose, under the old one's name.
   - **translates** it: the words in its pages (paragraphs, headings, buttons, alt text, tooltips, the page title),
     its captions and the titles the LMS shows go out as an XLIFF 1.2 file for a translation tool, in OpenStage
-    Author's own form of XLIFF, or as a Word table for a translator who works in Word. The translation comes back
+    Author's own form of XLIFF, or as a translation table (.docx) for a translator who works in a word processor. The translation comes back
     in and is checked: a piece whose bold, links or placeholders were changed stays in the original language and is
     listed. Each page's language is set. A pseudo-translation shows, in the test player, which words were reached.
     Words a program keeps inside its scripts and data files (most of a Storyline, Rise or Captivate course) are not

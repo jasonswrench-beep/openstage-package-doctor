@@ -28,8 +28,8 @@ The automated tests (`RUN TESTS.bat`) build every package they check. These need
 - [ ] The accessibility section with a screen reader: one heading per rule, each status read as a word.
 - [ ] Translation: open an XLIFF file from Package Doctor in a real translation tool (OmegaT, Weblate, memoQ),
       translate it there, and bring it back: does every piece go back, with its bold and links?
-- [ ] Translation: fill in the Word table in Word, as a translator would (tracked changes on and off), and bring it
-      back. Look at the table in Word too: is it easy to work in?
+- [ ] Translation: fill in the translation table (.docx) in a word processor, as a translator would (tracked changes on
+      and off), and bring it back. Look at the table there too: is it easy to work in?
 - [ ] Translation of a real hand-made course, played afterwards in the test player in the new language.
 - [ ] Wrapped packages in a real LMS (SCORM Cloud, Moodle, Canvas, Brightspace), in all four standards: does it
       import, does the start page show the PDF or video, and does the LMS record completed by each rule?
@@ -64,7 +64,7 @@ Making a package, in the built program, the browser preview and the tests:
 Translation, in the browser preview and the tests:
 
 - A small hand-made SCORM 1.2 course (two pages, captions, a manifest): 17 pieces of text, about 96 words, found;
-  saved as XLIFF and as a Word table (Word opens the table: one table, 18 rows). A made-up translation came back:
+  saved as XLIFF and as a translation table (a word processor opens it: one table, 18 rows). A made-up translation came back:
   13 pieces went back, and the 4 whose tags had been changed stayed in English and were listed; the new package
   played in the test player with its pages in the new language (`lang="es"`), title, heading and alt text translated.
 - Every page, captions file and manifest of the three real samples comes back byte for byte when nothing is
@@ -74,7 +74,7 @@ Translation, in the browser preview and the tests:
 
 The accessibility check, in the built program:
 
-- OpenStage Author's SCORM 2004 lesson: as stored, one failure (no main element) and the Word document passes; as the
+- OpenStage Author's SCORM 2004 lesson: as stored, one failure (no main element) and the .docx document passes; as the
   learner sees it in the test player, no failures, because the player builds the main element as the page opens.
 - The third-party SCORM 1.2 course: 11 pages, 22 failures and 53 to review as stored, among them pictures with no
   description and pages that do not say their language.

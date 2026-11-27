@@ -20,7 +20,7 @@ by either program reads the same in a translation tool.
    starting point, since two tools now write them.
 2. The inline part as a TypeScript package with no dependencies (items, to and from XLIFF, the tag and placeholder
    check), which Package Doctor would use in place of its `inline.ts` and `xliff.ts`. Its own `extract.ts` (words in
-   any package's pages, captions and manifest), `docx.ts` (a Word table for translators) and `apply.ts` stay here,
+   any package's pages, captions and manifest), `docx.ts` (a translation table (.docx) for translators) and `apply.ts` stay here,
    unless other tools want them too.
-3. The Word table (`docx.ts`) is offered to the core as well: Author's review document has no table to translate in
+3. The translation table (`docx.ts`) is offered to the core as well: Author's review document has no table to translate in
    and reads nothing back.
