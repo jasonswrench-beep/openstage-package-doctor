@@ -2184,7 +2184,7 @@ dependencies = [
 
 [[package]]
 name = "openstage-package-doctor"
-version = "0.6.1"
+version = "1.0.0"
 dependencies = [
  "openstage-a11y",
  "serde",

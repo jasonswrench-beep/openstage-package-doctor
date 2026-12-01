@@ -5,7 +5,7 @@ package from a publisher or a colleague and needs to know what is inside it befo
 
 Part of the OpenStage suite. Free and open source under the Apache License 2.0.
 
-## What it does today (0.6.0)
+## What it does today (1.0.0)
 
 - **Opens** SCORM 1.2, SCORM 2004 (2nd, 3rd and 4th editions), xAPI (`tincan.xml`) and cmi5 packages from a `.zip`,
   and shows:
