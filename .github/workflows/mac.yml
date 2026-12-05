@@ -167,7 +167,8 @@ jobs:
           spctl --assess --type execute --verbose=2 "$app"
           # The app inside the .dmg must be the signed, stapled one.
           mnt="$(mktemp -d)"
-          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+          # The .dmg shows the licence (bundle.licenseFile) as an agreement before it opens; "yes" agrees to it here.
+          yes | hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
           inner="$(ls -d "$mnt"/*.app | head -1)"
           ok=0
           codesign --verify --deep --strict "$inner" && xcrun stapler validate "$inner" && ok=1
