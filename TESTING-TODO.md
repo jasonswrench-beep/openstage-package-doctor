@@ -39,6 +39,15 @@ The automated tests (`RUN TESTS.bat`) build every package they check. These need
 - [ ] The test player with a screen reader (NVDA): the status line says when the course starts, finishes and is
       refused; the summary and the log can be reached and scrolled by keyboard.
 
+## The Mac version (1.0.1)
+
+- [ ] Install the signed .dmg on a Mac with Apple silicon: it opens with no warning from Gatekeeper.
+- [ ] Open a package and read the report; Make it smaller, translation and Make a course package; save a new package.
+- [ ] Play says plainly that the test player does not run on a Mac yet, and nothing else breaks.
+- [ ] A VoiceOver and keyboard pass of the main window.
+- [ ] Decide how the test player serves a course its files on a Mac (the Mac web view runs no service worker at the
+      program's own address), so Play can work there too.
+
 ## Already tried on this computer (November 17, 2026)
 
 Read-only, the reports checked by eye:

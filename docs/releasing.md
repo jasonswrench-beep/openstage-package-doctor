@@ -31,10 +31,14 @@ never go into the repository. `python tools/sign_windows.py --ready` says what i
    and its `.sha256.txt`.
 6. If the build shows something to fix: commit the fix, and move the tag to it, but only while the tag has never been pushed. A pushed tag
    never moves; the fix takes a new version and a new tag.
-7. Push the tag, then make the GitHub release on it with exactly those two files, titled "OpenStage Package Doctor <version>", with the
-   notes from step 2. Package Doctor has no update feed.
-8. Check the release: the tag points at the commit, GitHub's SHA-256 of the setup is the one computed, and a downloaded copy is signed.
-9. OpenStage Hub lists the release once its catalog names it: in the OpenStage-Hub repository, run `Update OpenStage Catalog.bat`, which
+7. Pushing the tag starts the Mac build (`.github/workflows/mac.yml`, Actions › Mac installer): it builds, signs and notarizes
+   the .dmg on a GitHub Mac runner and attaches it and its `.sha256` to a draft release on the tag. It needs the four Apple secrets
+   (APPLE_ID, APPLE_PASSWORD, APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD) and never publishes. Then add the Windows files below
+   to that draft.
+8. Push the tag, then add those two Windows files to the draft release on it, titled "OpenStage Package Doctor <version>", with the
+   notes from step 2. It is published only when the owner says so. Package Doctor has no update feed.
+9. Check the release: the tag points at the commit, GitHub's SHA-256 of the setup is the one computed, and a downloaded copy is signed.
+10. OpenStage Hub lists the release once its catalog names it: in the OpenStage-Hub repository, run `Update OpenStage Catalog.bat`, which
    signs the catalog with the hub key (its password is the owner's).
 
 `node tools/build-installer.mjs` without `--sign` builds the same setup, unsigned, for checking. It is not for giving to people.

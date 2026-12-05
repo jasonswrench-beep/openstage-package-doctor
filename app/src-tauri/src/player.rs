@@ -22,6 +22,8 @@ pub const SCHEME: &str = "pdplayer";
 const LABEL: &str = "player-";
 /// The most a page may send for a check, so a course cannot ask for unbounded memory.
 const MAX_CHECK: usize = 64 * 1024 * 1024;
+/// What Play says on a Mac (open_player).
+const NOT_ON_A_MAC: &str = "it does not run on a Mac yet. Checking, the report, Make it smaller, the accessibility check and translation all work as usual.";
 
 /// A package waiting for its window to ask for it.
 struct Waiting {
@@ -62,6 +64,12 @@ fn head_of(message: &[u8]) -> Result<Head, String> {
 /// of each other.
 #[tauri::command]
 pub async fn open_player(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    // The player hands the course its files through a service worker, and the Mac's web view runs none at an address
+    // of the program's own. Until the player serves those files another way, a Mac says so instead of opening a window
+    // that cannot play.
+    if cfg!(target_os = "macos") {
+        return Err(NOT_ON_A_MAC.into());
+    }
     let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
         return Err("The test player expects the package as bytes.".into());
     };
